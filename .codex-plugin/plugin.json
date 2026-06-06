@@ -1,0 +1,6 @@
+{
+  "name": "agent-portability-kit",
+  "version": "0.1.0",
+  "description": "Convert AI agent skills, rules, agents, and MCP configs across Codex and Cline.",
+  "skills": "./skills/"
+}

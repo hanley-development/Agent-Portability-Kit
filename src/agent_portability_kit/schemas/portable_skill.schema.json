@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PortableSkill",
+  "type": "object",
+  "required": ["kind", "name", "description", "body"],
+  "properties": {
+    "kind": {"const": "skill"},
+    "name": {"type": "string"},
+    "description": {"type": "string"},
+    "body": {"type": "string"},
+    "source_platform": {"type": "string"},
+    "source_path": {"type": "string"},
+    "requirements": {"type": "object"},
+    "compatibility": {"type": "object"}
+  }
+}

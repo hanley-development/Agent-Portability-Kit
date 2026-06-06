@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PortableAgent",
+  "type": "object",
+  "required": ["kind", "name", "body"],
+  "properties": {
+    "kind": {"const": "agent"},
+    "name": {"type": "string"},
+    "description": {"type": "string"},
+    "body": {"type": "string"},
+    "source_platform": {"type": "string"},
+    "source_path": {"type": "string"}
+  }
+}

@@ -1,0 +1,6 @@
+interface:
+  display_name: Agent Portability Kit
+  short_description: Convert skills, agents, rules, and MCP configs across Codex and Cline.
+  default_prompt: "$agent-portability-kit scan this project and produce a dry-run conversion plan first."
+policy:
+  allow_implicit_invocation: true

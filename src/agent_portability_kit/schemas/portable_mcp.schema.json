@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PortableMcpServer",
+  "type": "object",
+  "required": ["kind", "name", "source_path"],
+  "properties": {
+    "kind": {"const": "mcp_server"},
+    "name": {"type": "string"},
+    "source_path": {"type": "string"},
+    "command": {"type": "string"},
+    "args": {"type": "array", "items": {"type": "string"}},
+    "env": {"type": "object"},
+    "url": {"type": "string"}
+  }
+}
