@@ -63,12 +63,7 @@ def dedupe_findings(findings: Iterable[SecretFinding]) -> list[SecretFinding]:
 
 
 def redact(line: str) -> str:
-    s = line.strip()
-    s = re.sub(r"(?i)(api[_-]?key|token|password|passwd|secret|client[_-]?secret|access[_-]?key)(\s*[:=]\s*)[^\s'\"]+", r"\1\2<redacted>", s)
-    s = re.sub(r"(?i)(authorization\s*:\s*bearer\s+)[^\s]+", r"\1<redacted>", s)
-    if len(s) > 120:
-        s = s[:117] + "..."
-    return s
+    return "<redacted secret-bearing line>"
 
 
 def looks_private_path(path: str | Path) -> bool:

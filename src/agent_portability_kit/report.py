@@ -29,6 +29,7 @@ def render_plan(plan: ConversionPlan, validation: ValidationResult) -> str:
     lines.append("### Results")
     lines.append("")
     counts = Counter(a.kind.value for a in plan.artifacts)
+    counts["mcp_server"] += len(plan.mcp_servers)
     for kind in ["skill", "agent", "rule", "mcp_server", "package"]:
         lines.append(f"- {kind}: {counts.get(kind, 0)}")
     compat_counts = Counter()

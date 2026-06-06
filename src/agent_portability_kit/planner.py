@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Sequence
 
@@ -8,8 +9,66 @@ from .classify import to_portable
 from .emitters.cline import emit_cline
 from .emitters.codex import emit_codex
 from .emitters.neutral import emit_neutral
-from .models import Compatibility, ConversionPlan, GeneratedFile, PlanAction, SourceAsset, Target
+from .models import (
+    Compatibility,
+    ConversionPlan,
+    GeneratedFile,
+    PlanAction,
+    PortableMcpServer,
+    McpTransport,
+    SourceAsset,
+    Target,
+)
 from .utils.files import sha256_file
+
+
+@dataclass(frozen=True, slots=True)
+class McpConfigOperation:
+    name: str
+    operation: str
+    reason: str = ""
+
+
+def compare_mcp_servers(
+    existing: Sequence[PortableMcpServer],
+    incoming: Sequence[PortableMcpServer],
+    *,
+    target: str,
+) -> list[McpConfigOperation]:
+    existing_by_name = {server.name: server.to_dict() for server in existing}
+    operations: list[McpConfigOperation] = []
+    for server in incoming:
+        if target == Target.CLINE.value and server.transport == McpTransport.HTTP:
+            operations.append(
+                McpConfigOperation(
+                    name=server.name,
+                    operation="unsupported",
+                    reason="cline_http_transport_not_supported",
+                )
+            )
+            continue
+        current = existing_by_name.get(server.name)
+        if current is None:
+            operation = "add"
+            reason = "server_not_present"
+        elif current == server.to_dict():
+            operation = "unchanged"
+            reason = "server_matches"
+        else:
+            operation = "conflict"
+            reason = "server_name_exists_with_different_settings"
+        operations.append(
+            McpConfigOperation(
+                name=server.name,
+                operation=operation,
+                reason=reason,
+            )
+        )
+    priority = {"add": 0, "unsupported": 1, "unchanged": 2, "conflict": 3}
+    return sorted(
+        operations,
+        key=lambda item: (item.name, priority.get(item.operation, 99)),
+    )
 
 
 def parse_targets(target: str) -> list[Target]:
@@ -22,6 +81,7 @@ def build_plan(
     root: Path,
     assets: Sequence[SourceAsset],
     *,
+    mcp_servers: Sequence[PortableMcpServer] | None = None,
     target: str = "both",
     include: set[str] | None = None,
     mode: str = "dry-run",
@@ -30,6 +90,7 @@ def build_plan(
     targets = parse_targets(target)
     include = include or {"skills", "agents", "rules", "mcp"}
     approve_overwrite = approve_overwrite or set()
+    mcp_servers = list(mcp_servers or [])
     artifacts = []
     skipped = []
     for asset in assets:
@@ -53,11 +114,11 @@ def build_plan(
     discovered = {a.name for a in artifacts if a.kind.value in {"skill", "agent"}}
     files: list[GeneratedFile] = []
     if Target.CODEX in targets:
-        files.extend(emit_codex(artifacts, discovered))
+        files.extend(emit_codex(artifacts, discovered, mcp_servers))
     if Target.CLINE in targets:
-        files.extend(emit_cline(artifacts, discovered))
+        files.extend(emit_cline(artifacts, discovered, mcp_servers))
     if Target.NEUTRAL in targets:
-        files.extend(emit_neutral(artifacts, discovered))
+        files.extend(emit_neutral(artifacts, discovered, mcp_servers))
 
     resolve_duplicate_paths(files)
     apply_file_actions(root, files, approve_overwrite)
@@ -67,6 +128,7 @@ def build_plan(
         targets=targets,
         mode=mode,
         artifacts=artifacts,
+        mcp_servers=mcp_servers,
         files=files,
         skipped=skipped,
         secret_findings=secret_findings,

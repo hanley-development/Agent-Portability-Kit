@@ -1,6 +1,8 @@
-# Next Steps
+# Next Steps: v0.3.0
 
-This file is the implementation plan for moving Agent Portability Kit from **v0.2.0** to **v0.3.0**.
+This file is the active implementation queue for moving Agent Portability Kit
+from **v0.2.0** to **v0.3.0**. The complete release train is in
+[`V1_PLAN.md`](V1_PLAN.md).
 
 ## Current state
 
@@ -191,6 +193,15 @@ v0.3.0 is complete when:
 - malformed entries produce actionable warnings/errors
 - wrappers, when needed, are generated only through adapters
 - tests cover import, normalization, emission, conflicts, and secret modes
+
+## Milestone rollover
+
+After v0.3.0 is released:
+
+1. Record completed behavior in `CHANGELOG.md`.
+2. Update current-version claims and package metadata.
+3. Replace this file with the detailed v0.4.0 queue from `V1_PLAN.md`.
+4. Do not keep completed task detail here; `V1_PLAN.md` is the durable record.
 
 ## Preferred first implementation task
 

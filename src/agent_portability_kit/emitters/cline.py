@@ -2,12 +2,25 @@ from __future__ import annotations
 
 import json
 
-from ..models import ArtifactKind, Compatibility, GeneratedFile, PortableArtifact, Target, SourcePlatform
+from ..models import (
+    ArtifactKind,
+    Compatibility,
+    GeneratedFile,
+    McpTransport,
+    PortableArtifact,
+    PortableMcpServer,
+    SourcePlatform,
+    Target,
+)
 from ..utils.names import slugify, unique_name
 from .common import emit_skill_sidecars, render_rule_content, render_skill
 
 
-def emit_cline(artifacts: list[PortableArtifact], discovered_skill_names: set[str]) -> list[GeneratedFile]:
+def emit_cline(
+    artifacts: list[PortableArtifact],
+    discovered_skill_names: set[str],
+    mcp_servers: list[PortableMcpServer] | None = None,
+) -> list[GeneratedFile]:
     files: list[GeneratedFile] = []
     used_skill_names: set[str] = {slugify(a.name) for a in artifacts if a.source_platform == SourcePlatform.CLINE and a.kind in {ArtifactKind.SKILL, ArtifactKind.AGENT}}
     used_rule_names: set[str] = {slugify(a.name) for a in artifacts if a.source_platform == SourcePlatform.CLINE and a.kind == ArtifactKind.RULE}
@@ -33,7 +46,10 @@ def emit_cline(artifacts: list[PortableArtifact], discovered_skill_names: set[st
             files.append(GeneratedFile(path=f".clinerules/{name}.md", content=content, artifact_name=artifact.name, artifact_kind=artifact.kind, target=Target.CLINE))
         elif artifact.kind == ArtifactKind.MCP_SERVER:
             mcp.append(artifact)
-    if mcp:
+    typed_mcp = list(mcp_servers or [])
+    if typed_mcp:
+        files.append(GeneratedFile(path=".agent-portability/cline-mcp-snippets.json", content=render_cline_mcp_servers(typed_mcp), artifact_name="mcp-snippets", artifact_kind=ArtifactKind.MCP_SERVER, target=Target.CLINE))
+    elif mcp:
         files.append(GeneratedFile(path=".agent-portability/cline-mcp-snippets.json", content=render_cline_mcp_snippets(mcp), artifact_name="mcp-snippets", artifact_kind=ArtifactKind.MCP_SERVER, target=Target.CLINE))
     return files
 
@@ -52,3 +68,23 @@ def render_cline_mcp_snippets(mcp: list[PortableArtifact]) -> str:
             "_note": "Review placeholders. Secret values were not exported.",
         }
     return json.dumps({"mcpServers": servers}, indent=2, sort_keys=True) + "\n"
+
+
+def render_cline_mcp_servers(servers: list[PortableMcpServer]) -> str:
+    output: dict[str, object] = {}
+    for server in sorted(servers, key=lambda item: item.name):
+        if server.transport != McpTransport.STDIO:
+            continue
+        env = dict(sorted(server.env.items()))
+        env.update({name: f"${{{name}}}" for name in server.env_vars})
+        entry: dict[str, object] = {
+            "command": server.command,
+            "args": list(server.args),
+            "disabled": not server.enabled,
+            "timeout": server.startup_timeout_sec,
+            "autoApprove": list(server.auto_approve),
+        }
+        if env:
+            entry["env"] = env
+        output[slugify(server.name)] = entry
+    return json.dumps({"mcpServers": output}, indent=2, sort_keys=True) + "\n"

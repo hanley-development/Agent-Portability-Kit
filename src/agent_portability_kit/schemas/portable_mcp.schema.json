@@ -1,15 +1,65 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-portability-kit.invalid/schemas/portable-mcp/v0.3.json",
   "title": "PortableMcpServer",
   "type": "object",
-  "required": ["kind", "name", "source_path"],
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "name",
+    "transport",
+    "env",
+    "env_vars",
+    "enabled",
+    "startup_timeout_sec",
+    "source_platform",
+    "source_path",
+    "warnings"
+  ],
   "properties": {
     "kind": {"const": "mcp_server"},
-    "name": {"type": "string"},
-    "source_path": {"type": "string"},
-    "command": {"type": "string"},
+    "name": {"type": "string", "minLength": 1},
+    "transport": {"enum": ["stdio", "http"]},
+    "command": {"type": "string", "minLength": 1},
     "args": {"type": "array", "items": {"type": "string"}},
-    "env": {"type": "object"},
-    "url": {"type": "string"}
-  }
+    "cwd": {"type": "string"},
+    "url": {"type": "string", "minLength": 1},
+    "env": {
+      "type": "object",
+      "additionalProperties": {"type": "string"}
+    },
+    "env_vars": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+      "uniqueItems": true
+    },
+    "bearer_token_env_var": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+    },
+    "enabled": {"type": "boolean"},
+    "startup_timeout_sec": {"type": "integer", "minimum": 0},
+    "auto_approve": {"type": "array", "items": {"type": "string"}},
+    "source_platform": {"type": "string"},
+    "source_path": {"type": "string"},
+    "warnings": {"type": "array", "items": {"type": "string"}},
+    "source_metadata": {"type": "object"}
+  },
+  "oneOf": [
+    {
+      "required": ["command", "args"],
+      "not": {"anyOf": [{"required": ["url"]}, {"required": ["bearer_token_env_var"]}]}
+    },
+    {
+      "required": ["url"],
+      "not": {
+        "anyOf": [
+          {"required": ["command"]},
+          {"required": ["args"]},
+          {"required": ["cwd"]},
+          {"required": ["auto_approve"]}
+        ]
+      }
+    }
+  ]
 }

@@ -1,0 +1,47 @@
+name: release-build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Verify source
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          PYTHONPATH: src
+        run: |
+          python -m compileall -q src tests
+          python -m unittest discover -s tests -v
+      - name: Build manifest
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          files = []
+          for path in sorted(p for p in Path(".").rglob("*") if p.is_file() and ".git" not in p.parts):
+              data = path.read_bytes()
+              files.append({
+                  "path": path.as_posix(),
+                  "size": len(data),
+                  "sha256": hashlib.sha256(data).hexdigest(),
+              })
+          Path("release-integrity.json").write_text(
+              json.dumps({"files": files}, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-integrity
+          path: release-integrity.json

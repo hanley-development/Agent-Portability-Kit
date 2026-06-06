@@ -132,6 +132,29 @@ apk convert --source tests/fixtures/cline_project --target both --mode dry-run
 apk mcp convert --source tests/fixtures/cline_project --target both --mode dry-run
 ```
 
+Verification must leave the worktree clean. Do not track Python bytecode,
+virtual environments, build artifacts, generated audit directories, or package
+archives.
+
+## Deterministic output rules
+
+- Generated content must not contain wall-clock dates or timestamps.
+- Timestamps may appear only in non-reproducible run metadata.
+- JSON output uses sorted keys and stable indentation.
+- File and archive ordering is deterministic.
+- Archive timestamps, permissions, separators, and ownership metadata are
+  normalized.
+- Version metadata must come from one source and agree across Python, CLI,
+  schemas, manifests, and plugin packages.
+
+## Schema compatibility rules
+
+- Portable objects carry an explicit schema version.
+- Unknown schema major versions are rejected.
+- Compatible inputs within schema major v1 are migrated on read.
+- Breaking changes require a new schema major and migration documentation.
+- JSON Schemas and runtime models must have conformance tests.
+
 ## Do not do these without explicit approval
 
 - Do not publish packages.
@@ -140,6 +163,8 @@ apk mcp convert --source tests/fixtures/cline_project --target both --mode dry-r
 - Do not write to `~/.codex`, `~/.cline`, or global skill directories.
 - Do not remove legacy files unless replacing them with tested equivalents.
 - Do not introduce non-standard-library dependencies without a clear reason.
+- Do not tag, upload, publish, or add release credentials without explicit
+  approval for that exact action.
 
 ## Preferred first implementation task
 

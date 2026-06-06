@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "search": {
+      "command": "python",
+      "args": ["-m", "search_server"],
+      "env": {
+        "LOG_LEVEL": "debug",
+        "API_KEY": "cline-secret-canary"
+      },
+      "disabled": false,
+      "timeout": 30,
+      "autoApprove": ["search"]
+    },
+    "broken": {
+      "args": ["missing-command"]
+    }
+  }
+}

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import re
+import json
+import tomllib
 from pathlib import Path
 
 from .emitters.common import MARKER
@@ -30,6 +32,16 @@ def validate_plan(plan: ConversionPlan) -> ValidationResult:
         if findings:
             for finding in findings:
                 result.add_error(f"Potential secret leaked in generated file {finding.path}:{finding.line} ({finding.marker})")
+        if gf.path.endswith("cline-mcp-snippets.json"):
+            try:
+                json.loads(gf.content)
+            except json.JSONDecodeError as exc:
+                result.add_error(f"Invalid generated Cline MCP JSON: {exc}")
+        if gf.path.endswith("codex-mcp-snippets.toml"):
+            try:
+                tomllib.loads(gf.content)
+            except tomllib.TOMLDecodeError as exc:
+                result.add_error(f"Invalid generated Codex MCP TOML: {exc}")
         if MARKER not in gf.content and gf.path not in {"portable-output/manifest.json", ".agent-portability/cline-mcp-snippets.json", ".agent-portability/codex-mcp-snippets.toml"}:
             result.add_warning(f"Generated text file lacks marker: {gf.path}")
     return result

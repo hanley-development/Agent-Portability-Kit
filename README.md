@@ -12,9 +12,15 @@ Portable intermediate representation
 Codex / Cline / Neutral output
 ```
 
-The long-term goal is simple:
+The stable v1 product promise is:
 
-> Point the kit at any repo, home directory, zip, or agent package and get a safe dry-run plan for converting its skills, agents, rules, and MCP config into Codex and Cline-native output.
+> Point the kit at a repository directory or validated zip/tar package and get a
+> safe, deterministic dry-run plan for converting its skills, agents, rules,
+> MCP config, and package metadata into Codex, Cline, or neutral output.
+
+Home-directory discovery remains experimental and read-only. The tool does not
+write global configuration or publish packages without separate explicit
+approval.
 
 ## Project context
 
@@ -276,10 +282,6 @@ The active v0.3.0 milestone focuses on first-class MCP conversion:
 
 Same-target skill normalization is deferred beyond v0.3.0.
 
-v1.0.0 should mean:
-
-- stable schemas
-- cross-platform CI matrix
-- reproducible checksums/plans
-- mature docs
-- plugin packaging that is safe to distribute
+The full v0.3.0 through v1.0.0 release train, acceptance gates, and deferred
+work are defined in [`V1_PLAN.md`](V1_PLAN.md). `ROADMAP.md` is the concise
+summary and `NEXT_STEPS.md` contains only the active milestone queue.

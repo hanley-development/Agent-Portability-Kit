@@ -1,0 +1,11 @@
+[mcp_servers.files]
+command = "python"
+args = ["-m", "files_server"]
+cwd = "./tools"
+env = { LOG_LEVEL = "info", API_TOKEN = "codex-secret-canary" }
+enabled = true
+startup_timeout_sec = 45
+
+[mcp_servers.remote]
+url = "https://example.invalid/mcp"
+bearer_token_env_var = "REMOTE_MCP_TOKEN"

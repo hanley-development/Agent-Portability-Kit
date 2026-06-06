@@ -50,6 +50,15 @@ class ScanConvertTests(unittest.TestCase):
         root = FIXTURES / "secret_project"
         assets = discover_source_assets(root)
         self.assertTrue(any(a.secret_findings for a in assets))
+        serialized = json.dumps([asset.to_dict() for asset in assets])
+        raw_payload = json.loads((root / ".cline/mcp.json").read_text(encoding="utf-8"))
+        raw_values = [
+            str(value)
+            for server in raw_payload.get("mcpServers", {}).values()
+            for value in server.get("env", {}).values()
+        ]
+        self.assertTrue(raw_values)
+        self.assertTrue(all(value not in serialized for value in raw_values))
         plan = build_plan(root, assets, target="both", include=parse_include("mcp"), mode="dry-run")
         validation = validate_plan(plan)
         # Generated snippets should not leak the raw secret, so validation can pass.

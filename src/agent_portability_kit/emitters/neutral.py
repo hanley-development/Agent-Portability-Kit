@@ -2,12 +2,23 @@ from __future__ import annotations
 
 import json
 
-from ..models import ArtifactKind, Compatibility, GeneratedFile, PortableArtifact, Target
+from ..models import (
+    ArtifactKind,
+    Compatibility,
+    GeneratedFile,
+    PortableArtifact,
+    PortableMcpServer,
+    Target,
+)
 from ..utils.names import slugify, unique_name
 from .common import emit_skill_sidecars, render_rule_content, render_skill
 
 
-def emit_neutral(artifacts: list[PortableArtifact], discovered_skill_names: set[str]) -> list[GeneratedFile]:
+def emit_neutral(
+    artifacts: list[PortableArtifact],
+    discovered_skill_names: set[str],
+    mcp_servers: list[PortableMcpServer] | None = None,
+) -> list[GeneratedFile]:
     files: list[GeneratedFile] = []
     used: set[str] = set()
     mcp_entries: list[dict[str, str]] = []
@@ -27,6 +38,8 @@ def emit_neutral(artifacts: list[PortableArtifact], discovered_skill_names: set[
             files.append(GeneratedFile(path=f"portable-output/rules/{name}.md", content=render_rule_content(a, Target.NEUTRAL, discovered_skill_names), artifact_name=a.name, artifact_kind=a.kind, target=Target.NEUTRAL))
         elif a.kind == ArtifactKind.MCP_SERVER:
             mcp_entries.append({"name": a.name, "source": a.source_path, "note": "Review source for platform-specific config. Secrets withheld."})
-    if mcp_entries:
+    if mcp_servers:
+        files.append(GeneratedFile(path="portable-output/mcp/mcp.json", content=json.dumps({"schema": "agent-portability-kit/mcp/v0.3", "mcpServers": [server.to_dict() for server in mcp_servers]}, indent=2, sort_keys=True) + "\n", artifact_name="mcp", artifact_kind=ArtifactKind.MCP_SERVER, target=Target.NEUTRAL))
+    elif mcp_entries:
         files.append(GeneratedFile(path="portable-output/mcp/mcp.json", content=json.dumps({"mcpServers": mcp_entries}, indent=2), artifact_name="mcp", artifact_kind=ArtifactKind.MCP_SERVER, target=Target.NEUTRAL))
     return files

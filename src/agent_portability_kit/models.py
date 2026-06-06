@@ -30,6 +30,11 @@ class Target(StrEnum):
     NEUTRAL = "neutral"
 
 
+class McpTransport(StrEnum):
+    STDIO = "stdio"
+    HTTP = "http"
+
+
 class Compatibility(StrEnum):
     NATIVE = "native"
     PORTABLE = "portable"
@@ -120,6 +125,10 @@ class SourceAsset:
         d = asdict(self)
         d["kind"] = str(self.kind)
         d["platform"] = str(self.platform)
+        d.pop("body", None)
+        d.pop("frontmatter", None)
+        if self.secret_findings:
+            d["description"] = "Secret-bearing source content withheld."
         return d
 
 
@@ -145,9 +154,108 @@ class PortableArtifact:
         d["kind"] = str(self.kind)
         d["source_platform"] = str(self.source_platform)
         d["compatibility"] = {k: str(v) for k, v in self.compatibility.items()}
+        d.pop("body", None)
+        d.pop("frontmatter", None)
+        if self.secret_findings:
+            d["description"] = "Secret-bearing source content withheld."
         if self.classification:
             d["classification"] = self.classification.to_dict()
         return d
+
+
+@dataclass(slots=True)
+class Diagnostic:
+    code: str
+    message: str
+    path: str
+    entry: str = ""
+    severity: str = "warning"
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(slots=True)
+class PortableMcpServer:
+    name: str
+    transport: McpTransport
+    command: str = ""
+    args: list[str] = field(default_factory=list)
+    cwd: str = ""
+    url: str = ""
+    env: dict[str, str] = field(default_factory=dict)
+    env_vars: list[str] = field(default_factory=list)
+    bearer_token_env_var: str = ""
+    enabled: bool = True
+    startup_timeout_sec: int = 60
+    auto_approve: list[str] = field(default_factory=list)
+    source_platform: SourcePlatform = SourcePlatform.UNKNOWN
+    source_path: str = ""
+    warnings: list[str] = field(default_factory=list)
+    source_metadata: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if self.transport == McpTransport.STDIO:
+            if not self.command:
+                raise ValueError("stdio MCP server requires command")
+            if self.url or self.bearer_token_env_var:
+                raise ValueError("stdio MCP server cannot contain HTTP settings")
+        elif self.transport == McpTransport.HTTP:
+            if not self.url:
+                raise ValueError("HTTP MCP server requires url")
+            if self.command or self.args or self.cwd:
+                raise ValueError("HTTP MCP server cannot contain stdio settings")
+        else:
+            raise ValueError(f"unsupported MCP transport: {self.transport}")
+        if self.startup_timeout_sec < 0:
+            raise ValueError("startup_timeout_sec must not be negative")
+        for key, value in self.env.items():
+            if _looks_secret_env_name(key) and not _is_env_reference(value):
+                raise ValueError(f"secret-bearing static environment value is not portable: {key}")
+        self.env_vars = sorted(set(self.env_vars))
+        self.auto_approve = sorted(set(self.auto_approve))
+
+    def to_dict(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "kind": ArtifactKind.MCP_SERVER.value,
+            "name": self.name,
+            "transport": self.transport.value,
+            "env": dict(sorted(self.env.items())),
+            "env_vars": list(self.env_vars),
+            "enabled": self.enabled,
+            "startup_timeout_sec": self.startup_timeout_sec,
+            "source_platform": self.source_platform.value,
+            "source_path": normalize_path(self.source_path),
+            "warnings": list(self.warnings),
+        }
+        if self.transport == McpTransport.STDIO:
+            payload["command"] = self.command
+            payload["args"] = list(self.args)
+            if self.cwd:
+                payload["cwd"] = normalize_path(self.cwd)
+            if self.auto_approve:
+                payload["auto_approve"] = list(self.auto_approve)
+        else:
+            payload["url"] = self.url
+            if self.bearer_token_env_var:
+                payload["bearer_token_env_var"] = self.bearer_token_env_var
+        if self.source_metadata:
+            payload["source_metadata"] = self.source_metadata
+        return payload
+
+
+@dataclass(slots=True)
+class SourceInventory:
+    assets: list[SourceAsset] = field(default_factory=list)
+    mcp_servers: list[PortableMcpServer] = field(default_factory=list)
+    diagnostics: list[Diagnostic] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "assets": [asset.to_dict() for asset in self.assets],
+            "mcp_servers": [server.to_dict() for server in self.mcp_servers],
+            "diagnostics": [diagnostic.to_dict() for diagnostic in self.diagnostics],
+        }
 
 
 @dataclass(slots=True)
@@ -179,6 +287,7 @@ class ConversionPlan:
     targets: list[Target]
     mode: str
     artifacts: list[PortableArtifact] = field(default_factory=list)
+    mcp_servers: list[PortableMcpServer] = field(default_factory=list)
     files: list[GeneratedFile] = field(default_factory=list)
     skipped: list[dict[str, Any]] = field(default_factory=list)
     secret_findings: list[SecretFinding] = field(default_factory=list)
@@ -191,6 +300,7 @@ class ConversionPlan:
             "targets": [str(t) for t in self.targets],
             "mode": self.mode,
             "artifacts": [a.to_dict() for a in self.artifacts],
+            "mcp_servers": [server.to_dict() for server in self.mcp_servers],
             "files": [f.to_dict() for f in self.files],
             "skipped": self.skipped,
             "secret_findings": [s.to_dict() for s in self.secret_findings],
@@ -234,3 +344,30 @@ class RunResult:
 
 def normalize_path(path: str | Path) -> str:
     return str(Path(path)).replace("\\", "/")
+
+
+def _looks_secret_env_name(name: str) -> bool:
+    normalized = name.lower().replace("-", "_")
+    return any(
+        marker in normalized
+        for marker in (
+            "api_key",
+            "apikey",
+            "token",
+            "password",
+            "passwd",
+            "secret",
+            "private_key",
+            "access_key",
+            "authorization",
+            "bearer",
+        )
+    )
+
+
+def _is_env_reference(value: str) -> bool:
+    return bool(
+        value.startswith("${")
+        and value.endswith("}")
+        and value[2:-1].replace("_", "").isalnum()
+    )

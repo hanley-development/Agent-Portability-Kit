@@ -8,7 +8,7 @@ from pathlib import Path
 from . import __version__
 from .planner import build_plan, parse_include
 from .report import render_inventory, render_plan, render_run
-from .scan import discover_source_assets
+from .scan import discover_source_assets, discover_source_inventory
 from .utils.files import DEFAULT_EXCLUDE_GLOBS
 from .validate import validate_plan
 from .writer import write_plan
@@ -79,13 +79,18 @@ def command_scan(args: argparse.Namespace) -> int:
 
 def command_convert(args: argparse.Namespace) -> int:
     root = Path(args.source).resolve()
-    assets = discover_source_assets(
+    inventory = discover_source_inventory(
         root,
+        secret_mode=getattr(args, "secret_mode", "env"),
         include_generated_source=args.include_generated_source,
         exclude_globs=excludes_from_args(args),
         max_sidecar_bytes=args.max_sidecar_bytes,
     )
-    plan = build_plan(root, assets, target=args.target, include=parse_include(args.include), mode=args.mode, approve_overwrite=set(args.approve_overwrite or []))
+    plan = build_plan(root, inventory.assets, mcp_servers=inventory.mcp_servers, target=args.target, include=parse_include(args.include), mode=args.mode, approve_overwrite=set(args.approve_overwrite or []))
+    plan.warnings.extend(
+        f"{item.code}:{item.path}:{item.entry}:{item.message}"
+        for item in inventory.diagnostics
+    )
     validation = validate_plan(plan)
     if args.mode == "generate":
         result = write_plan(root, plan, validation)

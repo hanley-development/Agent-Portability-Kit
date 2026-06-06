@@ -3,7 +3,14 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Sequence
 
-from .models import ArtifactKind, SidecarFile, SourceAsset, SourcePlatform
+from .models import (
+    ArtifactKind,
+    Diagnostic,
+    SidecarFile,
+    SourceAsset,
+    SourceInventory,
+    SourcePlatform,
+)
 from .utils.files import DEFAULT_EXCLUDE_GLOBS, is_excluded, iter_text_files, read_text, rel_posix, sha256_file
 from .utils.frontmatter import split_frontmatter
 from .utils.names import slugify
@@ -96,6 +103,64 @@ def discover_source_assets(
         assets.append(asset)
     assets.sort(key=lambda a: (a.kind.value, a.platform.value, a.path))
     return assets
+
+
+def discover_source_inventory(
+    root: Path,
+    *,
+    secret_mode: str = "env",
+    include_generated_source: bool = False,
+    exclude_globs: Sequence[str] | None = None,
+    max_sidecar_bytes: int = 5 * 1024 * 1024,
+) -> SourceInventory:
+    if secret_mode not in {"env", "withhold"}:
+        raise ValueError("secret_mode must be env or withhold")
+    root = root.resolve()
+    discovered = discover_source_assets(
+        root,
+        include_generated_source=include_generated_source,
+        exclude_globs=exclude_globs,
+        max_sidecar_bytes=max_sidecar_bytes,
+    )
+    assets = [asset for asset in discovered if asset.kind != ArtifactKind.MCP_SERVER]
+    servers = []
+    diagnostics: list[Diagnostic] = []
+    from .importers.cline_mcp import import_cline_mcp
+    from .importers.codex_mcp import import_codex_mcp
+
+    for asset in discovered:
+        if asset.kind != ArtifactKind.MCP_SERVER:
+            continue
+        path = root / asset.path
+        if asset.platform == SourcePlatform.CODEX:
+            imported, found = import_codex_mcp(
+                path,
+                root,
+                secret_mode=secret_mode,
+            )
+        elif asset.platform in {SourcePlatform.CLINE, SourcePlatform.MCP}:
+            imported, found = import_cline_mcp(
+                path,
+                root,
+                secret_mode=secret_mode,
+            )
+        else:
+            imported, found = [], [
+                Diagnostic(
+                    code="mcp.unsupported_source",
+                    message="Unsupported MCP source format",
+                    path=asset.path,
+                )
+            ]
+        servers.extend(imported)
+        diagnostics.extend(found)
+    servers.sort(key=lambda server: (server.source_path, server.name))
+    diagnostics.sort(key=lambda item: (item.path, item.entry, item.code))
+    return SourceInventory(
+        assets=assets,
+        mcp_servers=servers,
+        diagnostics=diagnostics,
+    )
 
 
 def discover_sidecars(
