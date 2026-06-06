@@ -10,7 +10,7 @@ The project exists to eliminate "works on my system" conversions. Keep the core 
 
 ## Current state
 
-This repo is v0.1.0 foundation work.
+This repo is at v0.2.0 and is preparing the first-class MCP engine for v0.3.0.
 
 Already present:
 
@@ -26,8 +26,11 @@ Already present:
 - Codex skill wrapper under `skills/agent-portability-kit/`
 - Codex plugin skeleton under `.codex-plugin/`
 - legacy standalone scripts under `legacy/`
+- safe skill sidecar copying
+- structured compatibility classification
+- target-native frontmatter and invocation conversion
 
-Primary next milestone: v0.2.0, described in `NEXT_STEPS.md`.
+Primary next milestone: v0.3.0, described in `NEXT_STEPS.md`.
 
 ## Required workflow
 
@@ -140,12 +143,12 @@ apk mcp convert --source tests/fixtures/cline_project --target both --mode dry-r
 
 ## Preferred first implementation task
 
-Implement sidecar copying for `scripts/`, `references/`, and `assets/` as described in `NEXT_STEPS.md` task 1.
+Implement the typed `PortableMcpServer` IR and align `schemas/portable_mcp.schema.json` as described in `NEXT_STEPS.md` task 1.
 
 Acceptance criteria:
 
-- sidecars appear in dry-run plan
-- sidecars are written on generate
-- ignored/private/secret-bearing sidecars are not copied
-- existing user-authored target files are not overwritten
-- tests cover both Codex and Cline outputs
+- stdio and HTTP transport shapes are represented explicitly
+- invalid mixed transport shapes are rejected
+- secret values are not represented as portable raw values
+- serialization and schema tests pass
+- existing skill/rule conversion behavior remains unchanged

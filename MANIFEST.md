@@ -1,13 +1,13 @@
 # Package Manifest
 
-This repo is the v0.1.0 foundation for Agent Portability Kit.
+This repo contains the v0.2.0 skill/rule conversion engine and is preparing the v0.3.0 MCP engine.
 
 ## Human/Codex-facing docs
 
 ```text
 README.md        Main project overview, setup, usage, architecture, and context
 AGENTS.md        Codex project instructions and safety rules
-NEXT_STEPS.md    Concrete implementation tasks for v0.2.0+
+NEXT_STEPS.md    Concrete implementation tasks for v0.3.0
 CODEX_HANDOFF.md Short handoff file for opening the repo in Codex
 ROADMAP.md       Version-level roadmap
 CHANGELOG.md     Version history
@@ -30,7 +30,7 @@ src/agent_portability_kit/
 ├── report.py              Human-readable reports
 ├── adapters/              Platform-specific edge behavior
 ├── emitters/              Codex/Cline/neutral emitters
-├── importers/             Reserved for source-specific importers
+├── importers/             Source-specific importers; Codex/Cline MCP importers are next
 ├── schemas/               JSON schema files for portable objects
 └── utils/                 Shared helpers
 ```

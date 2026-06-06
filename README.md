@@ -209,13 +209,13 @@ codex
 Recommended first Codex prompt:
 
 ```text
-Read AGENTS.md, README.md, NEXT_STEPS.md, ROADMAP.md, and MANIFEST.md. Then run the tests. Do not edit files yet. Summarize the current architecture and propose the smallest safe v0.2.0 implementation plan.
+Read AGENTS.md, README.md, NEXT_STEPS.md, ROADMAP.md, and MANIFEST.md. Then run the tests. Do not edit files yet. Summarize the current architecture and propose the smallest safe v0.3.0 MCP implementation plan.
 ```
 
 Recommended second prompt:
 
 ```text
-Implement v0.2.0 task 1 from NEXT_STEPS.md: sidecar copying for scripts/references/assets. Keep dry-run as the default, add tests, and do not overwrite user-authored files.
+Implement NEXT_STEPS.md v0.3.0 task 1: add a typed PortableMcpServer IR and align the MCP schema. Keep the core standard-library-only, add tests, and do not parse or emit MCP configs yet.
 ```
 
 ## Repo layout
@@ -263,13 +263,18 @@ agent-portability-kit/
 
 v0.2.0 adds safe sidecar copying, stronger classification, target-native frontmatter normalization, and expanded fixtures.
 
-v0.3.0 should focus on first-class MCP conversion:
+The active v0.3.0 milestone focuses on first-class MCP conversion:
 
+- add a typed portable MCP server IR and schema
 - parse Codex TOML MCP configs into portable MCP server objects
 - parse Cline MCP JSON into portable MCP server objects
-- emit real merged snippets
+- replace inline secrets with environment-variable references or withhold them
+- emit real target-native snippets
 - generate platform-specific wrappers only through adapters
-- integrate the legacy `mcp_envkit.py` behavior cleanly
+- plan safe merge/diff operations without modifying global config
+- migrate only safe rendering behavior from `legacy/mcp_envkit.py`
+
+Same-target skill normalization is deferred beyond v0.3.0.
 
 v1.0.0 should mean:
 

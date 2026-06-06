@@ -20,26 +20,28 @@ apk scan --source .
 ## First Codex prompt
 
 ```text
-Read AGENTS.md, README.md, NEXT_STEPS.md, ROADMAP.md, and MANIFEST.md. Run the test suite. Do not edit files yet. Explain the architecture and propose the smallest safe implementation plan for NEXT_STEPS.md task 1.
+Read AGENTS.md, README.md, NEXT_STEPS.md, ROADMAP.md, and MANIFEST.md. Run the test suite. Do not edit files yet. Explain the architecture and propose the smallest safe implementation plan for the v0.3.0 typed MCP IR.
 ```
 
 ## Second Codex prompt
 
 ```text
-Implement NEXT_STEPS.md task 1: sidecar copying for scripts/references/assets. Add fixtures and tests. Preserve dry-run default, overwrite protection, and secret withholding. Run tests and summarize changed files.
+Implement NEXT_STEPS.md task 1: add a typed PortableMcpServer IR and align the MCP schema. Add focused tests, preserve dry-run and secret-safety defaults, and do not parse or emit MCP configs yet.
 ```
 
 ## Current milestone
 
-v0.1.0 exists and works as a foundation.
+v0.2.0 is complete and includes sidecar copying, stronger classification, frontmatter normalization, and safe invocation conversion.
 
-v0.2.0 should focus on:
+v0.3.0 should focus on:
 
-1. sidecar copying
-2. stronger classification
-3. frontmatter normalization
-4. safe invocation syntax conversion
-5. optional same-target normalization
+1. typed MCP IR and schema
+2. Codex TOML and Cline JSON importers
+3. secret-to-environment normalization
+4. target-native MCP emitters
+5. adapter-based wrappers and safe merge/diff planning
+
+Same-target skill normalization is deferred.
 
 ## Expected repo behavior
 

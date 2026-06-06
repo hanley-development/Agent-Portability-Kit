@@ -7,4 +7,4 @@ Codex output is generated under `.agents/` by default.
 - Explicit invocation syntax: `$skill-name`
 - MCP snippets: `.agent-portability/codex-mcp-snippets.toml`
 
-Root `AGENTS.md` is not modified by v0.1.
+Repository-root `AGENTS.md` is not modified by conversion commands.

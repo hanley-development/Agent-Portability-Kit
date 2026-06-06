@@ -1,221 +1,199 @@
 # Next Steps
 
-This file is the working implementation plan for the next Codex/Cline development passes.
+This file is the implementation plan for moving Agent Portability Kit from **v0.2.0** to **v0.3.0**.
+
+## Current state
+
+v0.2.0 is complete and includes:
+
+- safe sidecar copying for `scripts/`, `references/`, and `assets/`
+- stronger skill/agent/rule classification
+- target-native frontmatter normalization
+- safe invocation syntax conversion for discovered skill names
+- secret withholding and overwrite protection
+
+Same-target normalization remains deferred. It is not required for v0.3.0.
 
 ## Immediate goal
 
-Move the project from **v0.1.0 foundation** to **v0.2.0 useful converter**.
+Build a first-class MCP conversion engine:
 
-v0.2.0 should make skill/rule conversion materially better while keeping the core architecture stable.
+```text
+Codex TOML / Cline JSON
+        -> source importers
+PortableMcpServer IR
+        -> normalization + validation
+Codex TOML / Cline JSON / neutral JSON
+        -> optional adapters
+platform wrapper scripts
+```
+
+The core must remain Python 3.11+, standard-library-first, deterministic, and dry-run by default.
 
 ## Before editing
 
-Run these commands from the repo root:
+Run from the repository root:
 
 ```bash
-python -m pip install -e .
 python -m compileall -q src tests
 python -m unittest discover -s tests -v
-apk scan --source tests/fixtures/claude_project
-apk convert --source tests/fixtures/claude_project --target both --mode dry-run
+apk mcp convert --source tests/fixtures/cline_project --target both --mode dry-run
 ```
 
-If any command fails, fix the baseline before adding features.
+Do not install dependencies unless explicitly approved. Python 3.11 `tomllib` is sufficient for Codex TOML parsing.
 
-## v0.2.0 task order
+## v0.3.0 task order
 
-### 1. Sidecar copying
+### 1. Typed MCP intermediate representation
 
-Goal: when a skill has supporting files, copy safe sidecars to the target skill folder.
+Add a dedicated `PortableMcpServer` model and align `portable_mcp.schema.json`.
 
-Source sidecars to support:
-
-```text
-scripts/
-references/
-assets/
-```
-
-Target behavior:
+Minimum fields:
 
 ```text
-Codex: .agents/skills/{skill}/scripts|references|assets
-Cline: .cline/skills/{skill}/scripts|references|assets
-Neutral: portable-output/skills/{skill}/scripts|references|assets
+name
+transport                  stdio or http
+command / args / cwd       stdio settings
+url                        HTTP setting
+env                        safe static environment values
+env_vars                   required environment-variable names
+bearer_token_env_var       optional HTTP token variable
+enabled
+startup_timeout_sec
+source_platform
+source_path
+warnings
 ```
 
 Rules:
 
-- Do not copy files above `--max-sidecar-bytes` once that option exists.
-- Do not copy ignored/private/secret-bearing files.
-- Do not copy generated files as source unless `--include-generated-source` is set.
-- Preserve relative paths inside sidecar directories.
-- Add generated files to the plan before writing.
-- Add tests with a fixture skill that has scripts and references.
+- Exactly one transport shape is valid: stdio or HTTP.
+- Raw secret values must never survive normalization.
+- Paths in the IR and plans use repository-relative POSIX form where applicable.
+- Unknown target-specific fields are recorded as warnings or source metadata, not silently discarded.
 
-Acceptance criteria:
+### 2. Source-specific MCP importers
+
+Implement importer modules under `importers/`:
+
+```text
+importers/codex_mcp.py
+importers/cline_mcp.py
+```
+
+Codex importer:
+
+- Parse `.codex/config.toml` using `tomllib`.
+- Import `[mcp_servers.<name>]` entries.
+- Support stdio and HTTP server settings.
+- Preserve environment-variable names without resolving their values.
+
+Cline importer:
+
+- Parse `.cline/mcp.json` using `json`.
+- Import `mcpServers` entries.
+- Support command, args, env, disabled, timeout, and `autoApprove`.
+- Report malformed entries individually without discarding valid sibling servers.
+
+Scanning should create one portable server per config entry, not one opaque artifact per config file.
+
+### 3. Secret-safe normalization
+
+Normalize environment settings before emission:
+
+- Keep obvious non-secret static values.
+- Convert secret-bearing values to deterministic environment-variable references.
+- Reuse an existing valid variable reference when present.
+- Derive new names from server and key names using conservative uppercase identifiers.
+- Record withholding and replacement decisions in warnings/audit output.
+- Never read user, machine, process, or shell environment values during conversion.
+
+`--secret-mode env` emits references. `--secret-mode withhold` omits unsafe settings and records warnings.
+
+### 4. Target-native emitters
+
+Replace placeholder MCP snippets with deterministic output from `PortableMcpServer`.
+
+Codex:
+
+- Emit valid `[mcp_servers.<name>]` TOML snippets.
+- Include command/args/cwd/env-vars or URL/token-variable settings as applicable.
+
+Cline:
+
+- Emit valid `{"mcpServers": ...}` JSON.
+- Preserve supported timeout, disabled, and auto-approval metadata.
+
+Neutral:
+
+- Emit the complete normalized MCP objects and schema version.
+
+Generated snippets remain review artifacts under `.agent-portability/`; v0.3.0 does not directly modify user or global MCP config.
+
+### 5. Adapter-based wrappers
+
+Use `adapters/wrappers.py` only when a target cannot reference required environment variables directly.
+
+Rules:
+
+- Wrapper generation is explicit and planned before writing.
+- PowerShell and POSIX shell wrappers are target adapter behavior, not importer or IR logic.
+- Wrappers validate required variables without printing values.
+- No registry, profile, home-directory, or global configuration changes occur.
+
+Migrate only the safe rendering behavior from `legacy/mcp_envkit.py`. Do not migrate its environment persistence or privileged behavior into the core.
+
+### 6. Safe merge and diff planning
+
+Add config comparison without directly rewriting existing configs:
+
+- Parse existing target config when present.
+- Report add, unchanged, conflict, and unsupported operations.
+- Require exact-path overwrite approval for any generated repository-local merged config.
+- Keep direct user/global config mutation outside v0.3.0.
+
+### 7. Fixtures, tests, and documentation
+
+Add fixtures for:
+
+- Codex stdio and HTTP servers
+- Cline stdio servers
+- multiple servers in one config
+- environment references and inline secrets
+- malformed sibling entries
+- unsupported fields
+- name collisions and deterministic output
+
+Acceptance checks:
 
 ```bash
+python -m compileall -q src tests
 python -m unittest discover -s tests -v
-apk convert --source tests/fixtures/claude_project --target both --mode dry-run
+apk mcp convert --source tests/fixtures/codex_mcp_project --target both --secret-mode env --mode dry-run
+apk mcp convert --source tests/fixtures/cline_mcp_project --target both --secret-mode env --mode dry-run
 ```
 
-Dry-run should show planned sidecar files. Generate should write them without overwriting user-authored files.
+## Deferred
 
-### 2. Stronger classification
+- Same-target skill normalization
+- Writing to `~/.codex`, Cline global storage, the registry, or shell profiles
+- Persisting environment-variable values
+- Starting or probing MCP servers
+- Package archive generation
 
-Goal: improve `classify.py` so conversion quality is explicit and predictable.
+## Definition of done
 
-Add or refine compatibility states:
+v0.3.0 is complete when:
+
+- Codex TOML and Cline JSON produce typed portable MCP server objects
+- real target-native snippets are deterministic and validate
+- raw secret values never appear in generated or audit files
+- malformed entries produce actionable warnings/errors
+- wrappers, when needed, are generated only through adapters
+- tests cover import, normalization, emission, conflicts, and secret modes
+
+## Preferred first implementation task
 
 ```text
-native
-portable
-partial
-mcp_required
-delegation_required
-rule_candidate
-sanitized_partial
-unsupported
-```
-
-Classification signals:
-
-- MCP references
-- CLI fallback references
-- Claude subagent/task/delegation references
-- secret-bearing content
-- local/private paths
-- always-on guidance language
-- target-native source files
-
-Rules:
-
-- Prefer `partial` over incorrectly claiming `portable`.
-- Treat always-on behavioral guidance as `rule_candidate`.
-- Treat procedural reusable workflows as skills.
-- Agents should become skills only when they describe reusable workflows.
-
-Acceptance criteria:
-
-- Add fixture files covering at least one MCP-only skill, one partial skill with CLI fallback, one rule-like file, and one delegation-only agent.
-- Tests assert expected classifications.
-
-### 3. Frontmatter normalization
-
-Goal: emit target-native frontmatter instead of copying source-specific metadata blindly.
-
-Common rules:
-
-- Preserve `name` and `description` when safe.
-- Remove Claude-specific fields from Codex/Cline output unless preserved as comments/reference metadata.
-- Remove secret-bearing metadata.
-- Descriptions should be concise and useful for implicit activation.
-
-Codex rules:
-
-```yaml
----
-name: skill-name
-description: Clear trigger-focused description.
----
-```
-
-Cline rules:
-
-```yaml
----
-name: skill-name
-description: Clear trigger-focused description under 1024 characters.
----
-```
-
-Cline-specific validation:
-
-- `name` must exactly match the skill directory name.
-- description should stay under 1024 characters.
-
-Acceptance criteria:
-
-- Tests assert invalid Cline names are normalized or rejected.
-- Tests assert Claude-specific fields are stripped from generated SKILL.md.
-
-### 4. Invocation syntax conversion
-
-Goal: convert skill references according to the target.
-
-Rules:
-
-| Source | Codex target | Cline target | Neutral target |
-|---|---|---|---|
-| `/skill-name` | `$skill-name` | `/skill-name` | `skill-name skill` |
-| `$skill-name` | `$skill-name` | `/skill-name` | `skill-name skill` |
-
-Safety:
-
-- Only convert references matching discovered skill names.
-- Never convert filesystem paths, URLs, API routes, or command flags.
-
-Acceptance criteria:
-
-- Add tests for slash commands, URLs, paths, and unknown slash tokens.
-
-### 5. Same-target normalization mode
-
-Goal: optionally clean/normalize Codex-to-Codex or Cline-to-Cline files without round-tripping into weird duplicates.
-
-Potential CLI:
-
-```bash
-apk convert --source . --target codex --include skills --mode dry-run --same-target normalize
-```
-
-Default behavior should still avoid using generated files as source unless explicitly requested.
-
-Acceptance criteria:
-
-- Existing generated output is not re-imported by default.
-- Native target files are either skipped or normalized only when requested.
-
-## v0.3.0 preview: MCP engine
-
-After v0.2.0, focus on MCP.
-
-Tasks:
-
-1. Parse Codex TOML MCP configs into `PortableMcpServer` objects.
-2. Parse Cline MCP JSON into `PortableMcpServer` objects.
-3. Detect inline secrets and replace them with env-var references.
-4. Emit Codex TOML snippets.
-5. Emit Cline MCP JSON snippets.
-6. Generate wrappers via `adapters/wrappers.py`, not direct OS-specific code in the core.
-7. Preserve legacy `mcp_envkit.py` behavior through a clean importer/emitter path.
-
-## v0.4.0 preview: packaging
-
-Tasks:
-
-1. Build full Codex plugin packages.
-2. Build direct Cline package output.
-3. Build neutral exchange packages.
-4. Include manifest, checksums, and validation report in each package.
-
-## Definition of done for any task
-
-Every task must include:
-
-- code change
-- fixture or test update
-- passing tests
-- dry-run output still safe
-- generated output marked as generated
-- no raw secret leaks
-- updated docs if behavior changed
-
-## Good first Codex task
-
-Use this prompt in Codex:
-
-```text
-Read AGENTS.md, README.md, NEXT_STEPS.md, ROADMAP.md, and MANIFEST.md. Run the tests. Then implement NEXT_STEPS.md task 1: sidecar copying for scripts/references/assets. Keep the core cross-platform and pure Python. Add fixtures and tests. Do not weaken overwrite protection or secret detection.
+Read AGENTS.md, README.md, NEXT_STEPS.md, ROADMAP.md, and MANIFEST.md. Run the tests. Then implement NEXT_STEPS.md task 1 and the importer interfaces needed by task 2: add a typed PortableMcpServer IR, align its JSON schema, and add focused model/schema tests. Do not parse or emit MCP configs yet.
 ```
