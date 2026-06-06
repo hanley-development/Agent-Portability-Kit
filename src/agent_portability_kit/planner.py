@@ -8,7 +8,8 @@ from .classify import to_portable
 from .emitters.cline import emit_cline
 from .emitters.codex import emit_codex
 from .emitters.neutral import emit_neutral
-from .models import ConversionPlan, GeneratedFile, PlanAction, SourceAsset, Target
+from .models import Compatibility, ConversionPlan, GeneratedFile, PlanAction, SourceAsset, Target
+from .utils.files import sha256_file
 
 
 def parse_targets(target: str) -> list[Target]:
@@ -36,7 +37,18 @@ def build_plan(
         if group not in include:
             skipped.append({"path": asset.path, "reason": f"excluded_by_include_filter:{group}"})
             continue
-        artifacts.append(to_portable(asset))
+        artifact = to_portable(asset)
+        artifacts.append(artifact)
+        if all(
+            artifact.compatibility.get(t.value) in {Compatibility.DELEGATION_REQUIRED, Compatibility.UNSUPPORTED}
+            for t in targets
+        ):
+            skipped.append(
+                {
+                    "path": asset.path,
+                    "reason": f"classification:{artifact.classification.reason if artifact.classification else 'unsupported'}",
+                }
+            )
 
     discovered = {a.name for a in artifacts if a.kind.value in {"skill", "agent"}}
     files: list[GeneratedFile] = []
@@ -108,6 +120,17 @@ def apply_file_actions(root: Path, files: list[GeneratedFile], approve_overwrite
         abs_path = root / gf.path
         rel = gf.path.replace("\\", "/")
         if abs_path.exists():
+            if gf.copy_source_path and gf.sha256:
+                if abs_path.is_file() and sha256_file(abs_path) == gf.sha256:
+                    gf.action = PlanAction.SKIP
+                    gf.reason = "existing_identical_file"
+                elif rel in approve_overwrite:
+                    gf.action = PlanAction.UPDATE_GENERATED
+                    gf.reason = "explicitly_approved_overwrite"
+                else:
+                    gf.action = PlanAction.BLOCKED
+                    gf.reason = "existing_user_authored_file_not_overwritten"
+                continue
             text = ""
             try:
                 text = abs_path.read_text(encoding="utf-8", errors="replace")

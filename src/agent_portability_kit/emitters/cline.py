@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import json
 
-from ..models import ArtifactKind, GeneratedFile, PortableArtifact, Target, SourcePlatform
+from ..models import ArtifactKind, Compatibility, GeneratedFile, PortableArtifact, Target, SourcePlatform
 from ..utils.names import slugify, unique_name
-from .common import render_rule_content, render_skill
+from .common import emit_skill_sidecars, render_rule_content, render_skill
 
 
 def emit_cline(artifacts: list[PortableArtifact], discovered_skill_names: set[str]) -> list[GeneratedFile]:
@@ -13,18 +13,20 @@ def emit_cline(artifacts: list[PortableArtifact], discovered_skill_names: set[st
     used_rule_names: set[str] = {slugify(a.name) for a in artifacts if a.source_platform == SourcePlatform.CLINE and a.kind == ArtifactKind.RULE}
     mcp: list[PortableArtifact] = []
     for artifact in artifacts:
+        compat = artifact.compatibility.get(Target.CLINE.value)
+        if compat in {Compatibility.DELEGATION_REQUIRED, Compatibility.UNSUPPORTED}:
+            continue
         if artifact.source_platform == SourcePlatform.CLINE:
             # Source-native Cline files are already in their target location.
-            # v0.1 avoids rewriting user-authored native target files by default.
+            # Native target files are not normalized unless same-target mode is added.
             continue
         if artifact.kind == ArtifactKind.SKILL:
-            name = unique_name(slugify(artifact.name), used_skill_names)
+            base_name = f"agent-{artifact.name}" if artifact.metadata.get("original_kind") == ArtifactKind.AGENT.value else artifact.name
+            name = unique_name(slugify(base_name), used_skill_names)
             content = render_skill(artifact, name, Target.CLINE, discovered_skill_names)
-            files.append(GeneratedFile(path=f".cline/skills/{name}/SKILL.md", content=content, artifact_name=artifact.name, artifact_kind=artifact.kind, target=Target.CLINE))
-        elif artifact.kind == ArtifactKind.AGENT:
-            name = unique_name(slugify(f"agent-{artifact.name}"), used_skill_names)
-            content = render_skill(artifact, name, Target.CLINE, discovered_skill_names)
-            files.append(GeneratedFile(path=f".cline/skills/{name}/SKILL.md", content=content, artifact_name=artifact.name, artifact_kind=artifact.kind, target=Target.CLINE))
+            skill_dir = f".cline/skills/{name}"
+            files.append(GeneratedFile(path=f"{skill_dir}/SKILL.md", content=content, artifact_name=artifact.name, artifact_kind=artifact.kind, target=Target.CLINE))
+            files.extend(emit_skill_sidecars(artifact, skill_dir, Target.CLINE))
         elif artifact.kind == ArtifactKind.RULE:
             name = unique_name(slugify(artifact.name or "rule"), used_rule_names)
             content = render_rule_content(artifact, Target.CLINE, discovered_skill_names)

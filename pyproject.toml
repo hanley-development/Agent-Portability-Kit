@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-portability-kit"
-version = "0.1.0"
+version = "0.2.0"
 description = "Cross-platform converter for AI agent skills, rules, agents, and MCP server configs."
 readme = "README.md"
 requires-python = ">=3.11"

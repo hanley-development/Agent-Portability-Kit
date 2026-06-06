@@ -34,7 +34,11 @@ def rel_posix(path: Path, root: Path) -> str:
 def matches_glob(rel: str, pattern: str) -> bool:
     rel = rel.replace("\\", "/").lstrip("./")
     pattern = pattern.replace("\\", "/").lstrip("./")
-    return fnmatch.fnmatch(rel, pattern) or fnmatch.fnmatch("/" + rel, pattern)
+    return (
+        fnmatch.fnmatch(rel, pattern)
+        or fnmatch.fnmatch("/" + rel, pattern)
+        or fnmatch.fnmatch(rel, f"**/{pattern}")
+    )
 
 
 def is_excluded(rel: str, patterns: Sequence[str]) -> bool:

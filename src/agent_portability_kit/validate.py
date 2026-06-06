@@ -20,6 +20,10 @@ def validate_plan(plan: ConversionPlan) -> ValidationResult:
             result.add_error(f"Refusing to overwrite user-authored file: {gf.path} ({gf.reason})")
         if gf.artifact_kind in {ArtifactKind.SKILL, ArtifactKind.AGENT} and gf.path.endswith("SKILL.md"):
             validate_skill_file(gf.path, gf.content, gf.target, result)
+        if gf.copy_source_path:
+            if not gf.sha256:
+                result.add_error(f"Sidecar copy lacks checksum: {gf.path}")
+            continue
         findings = scan_text_for_secrets(gf.content, gf.path)
         # Generated MCP snippets intentionally contain placeholder EXAMPLE_TOKEN; ignore placeholder only.
         findings = [f for f in findings if "EXAMPLE_TOKEN" not in f.redacted_preview]

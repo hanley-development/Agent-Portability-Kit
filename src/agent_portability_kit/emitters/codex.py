@@ -3,9 +3,9 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
-from ..models import ArtifactKind, GeneratedFile, PlanAction, PortableArtifact, Target, SourcePlatform
+from ..models import ArtifactKind, Compatibility, GeneratedFile, PortableArtifact, Target, SourcePlatform
 from ..utils.names import slugify, unique_name
-from .common import render_rule_content, render_skill, table_escape, generated_header
+from .common import emit_skill_sidecars, render_rule_content, render_skill, table_escape, generated_header
 
 
 def emit_codex(artifacts: list[PortableArtifact], discovered_skill_names: set[str]) -> list[GeneratedFile]:
@@ -14,19 +14,20 @@ def emit_codex(artifacts: list[PortableArtifact], discovered_skill_names: set[st
     rules: list[PortableArtifact] = []
     mcp: list[PortableArtifact] = []
     for artifact in artifacts:
+        compat = artifact.compatibility.get(Target.CODEX.value)
+        if compat in {Compatibility.DELEGATION_REQUIRED, Compatibility.UNSUPPORTED}:
+            continue
         if artifact.source_platform == SourcePlatform.CODEX:
             # Source-native Codex files are already in their target location.
-            # v0.1 avoids rewriting user-authored native target files by default.
+            # Native target files are not normalized unless same-target mode is added.
             continue
         if artifact.kind == ArtifactKind.SKILL:
-            name = unique_name(slugify(artifact.name), used_skill_names)
+            base_name = f"agent-{artifact.name}" if artifact.metadata.get("original_kind") == ArtifactKind.AGENT.value else artifact.name
+            name = unique_name(slugify(base_name), used_skill_names)
             content = render_skill(artifact, name, Target.CODEX, discovered_skill_names)
-            files.append(GeneratedFile(path=f".agents/skills/{name}/SKILL.md", content=content, artifact_name=artifact.name, artifact_kind=artifact.kind, target=Target.CODEX))
-        elif artifact.kind == ArtifactKind.AGENT:
-            # Convert procedural agents as skills; preserve agent prefix to avoid collisions.
-            name = unique_name(slugify(f"agent-{artifact.name}"), used_skill_names)
-            content = render_skill(artifact, name, Target.CODEX, discovered_skill_names)
-            files.append(GeneratedFile(path=f".agents/skills/{name}/SKILL.md", content=content, artifact_name=artifact.name, artifact_kind=artifact.kind, target=Target.CODEX))
+            skill_dir = f".agents/skills/{name}"
+            files.append(GeneratedFile(path=f"{skill_dir}/SKILL.md", content=content, artifact_name=artifact.name, artifact_kind=artifact.kind, target=Target.CODEX))
+            files.extend(emit_skill_sidecars(artifact, skill_dir, Target.CODEX))
         elif artifact.kind == ArtifactKind.RULE:
             rules.append(artifact)
         elif artifact.kind == ArtifactKind.MCP_SERVER:
@@ -52,7 +53,7 @@ def render_agents_md(all_artifacts: list[PortableArtifact], rules: list[Portable
         "|---|---|---|",
     ]
     for a in all_artifacts:
-        if a.kind in {ArtifactKind.SKILL, ArtifactKind.AGENT}:
+        if a.kind == ArtifactKind.SKILL and a.compatibility.get(Target.CODEX.value) not in {Compatibility.DELEGATION_REQUIRED, Compatibility.UNSUPPORTED}:
             lines.append(f"| `{table_escape(a.name)}` | `{table_escape(a.source_path)}` | {table_escape(a.description)} |")
     if rules:
         lines.extend(["", "## Imported Project Rules", ""])

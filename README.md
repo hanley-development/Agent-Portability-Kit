@@ -27,11 +27,11 @@ This repo started as a Codex skill converter, but the real scope is broader:
 - work across Windows, Linux, macOS, WSL, containers, and CI
 - avoid "works on my system" assumptions by keeping the core pure Python
 
-The current version is **v0.1.0**, which establishes the foundation. It is not the final universal converter yet.
+The current version is **v0.2.0**, which improves skill and agent conversion while retaining the portable compiler architecture.
 
 ## Current status
 
-v0.1.0 includes:
+v0.2.0 includes:
 
 - Python 3.11+ package with console command `apk`
 - portable dataclass model for discovered artifacts and generated files
@@ -44,6 +44,9 @@ v0.1.0 includes:
 - validation before writing
 - audit output under `.agent-portability/`
 - unit tests and fixtures
+- safe byte-for-byte copying of skill `scripts/`, `references/`, and `assets/`
+- explicit compatibility signals and agent-to-skill/rule classification
+- target-native, secret-safe Codex and Cline skill frontmatter
 - Codex skill wrapper under `skills/agent-portability-kit/`
 - Codex plugin skeleton under `.codex-plugin/`
 - previous standalone scripts preserved under `legacy/`
@@ -258,14 +261,7 @@ agent-portability-kit/
 
 ## Version milestones
 
-v0.1.0 is the foundation.
-
-v0.2.0 should focus on:
-
-- sidecar copying for `scripts/`, `references/`, `assets/`, and selected config files
-- stronger agent-to-skill/rule classification
-- target-native frontmatter normalization
-- more fixtures for Claude/Codex/Cline mixed projects
+v0.2.0 adds safe sidecar copying, stronger classification, target-native frontmatter normalization, and expanded fixtures.
 
 v0.3.0 should focus on first-class MCP conversion:
 

@@ -17,7 +17,11 @@ def write_plan(root: Path, plan: ConversionPlan, validation: ValidationResult) -
             continue
         abs_path = root / gf.path
         abs_path.parent.mkdir(parents=True, exist_ok=True)
-        abs_path.write_text(gf.content, encoding="utf-8", newline="\n")
+        if gf.copy_source_path:
+            source = root / gf.copy_source_path
+            abs_path.write_bytes(source.read_bytes())
+        else:
+            abs_path.write_text(gf.content, encoding="utf-8", newline="\n")
         wrote.append(gf.path)
     # Always write audit artifacts after generated files.
     audit = root / ".agent-portability"

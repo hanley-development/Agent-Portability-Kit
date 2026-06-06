@@ -50,6 +50,33 @@ class PlanAction(StrEnum):
 
 
 @dataclass(slots=True)
+class SidecarFile:
+    source_path: str
+    relative_path: str
+    size: int
+    sha256: str
+    binary: bool = False
+    safety_findings: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(slots=True)
+class ClassificationResult:
+    recommended_kind: ArtifactKind
+    signals: list[str] = field(default_factory=list)
+    compatibility: dict[str, Compatibility] = field(default_factory=dict)
+    reason: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        d = asdict(self)
+        d["recommended_kind"] = str(self.recommended_kind)
+        d["compatibility"] = {k: str(v) for k, v in self.compatibility.items()}
+        return d
+
+
+@dataclass(slots=True)
 class SecretFinding:
     path: str
     marker: str
@@ -80,7 +107,7 @@ class SourceAsset:
     description: str = ""
     frontmatter: dict[str, Any] = field(default_factory=dict)
     body: str = ""
-    sidecars: list[str] = field(default_factory=list)
+    sidecars: list[SidecarFile] = field(default_factory=list)
     secret_findings: list[SecretFinding] = field(default_factory=list)
     sha256: str = ""
     metadata: dict[str, Any] = field(default_factory=dict)
@@ -105,9 +132,10 @@ class PortableArtifact:
     description: str = ""
     body: str = ""
     frontmatter: dict[str, Any] = field(default_factory=dict)
-    sidecars: list[str] = field(default_factory=list)
+    sidecars: list[SidecarFile] = field(default_factory=list)
     requirements: RequirementSet = field(default_factory=RequirementSet)
     compatibility: dict[str, Compatibility] = field(default_factory=dict)
+    classification: ClassificationResult | None = None
     warnings: list[str] = field(default_factory=list)
     secret_findings: list[SecretFinding] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
@@ -117,6 +145,8 @@ class PortableArtifact:
         d["kind"] = str(self.kind)
         d["source_platform"] = str(self.source_platform)
         d["compatibility"] = {k: str(v) for k, v in self.compatibility.items()}
+        if self.classification:
+            d["classification"] = self.classification.to_dict()
         return d
 
 
@@ -130,6 +160,9 @@ class GeneratedFile:
     action: PlanAction = PlanAction.CREATE
     reason: str = ""
     binary: bool = False
+    copy_source_path: str = ""
+    sha256: str = ""
+    size: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
