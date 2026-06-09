@@ -6,7 +6,7 @@
 
 **Architecture:** Keep source discovery separate from source-specific importers, normalize into typed portable models, emit target-native files, validate the complete plan, and write only approved repository-local paths. Add packaging, schemas, policy, and release tooling as isolated subsystems around that compiler pipeline.
 
-**Tech Stack:** Python 3.11+ standard library, `unittest`, `dataclasses`, `tomllib`, `json`, `zipfile`, `tarfile`, `pathlib`, GitHub Actions.
+**Tech Stack:** Python 3.11+ standard library, `unittest`, `dataclasses`, `tomllib`, `json`, `zipfile`, `tarfile`, `pathlib`, Jenkins Pipeline.
 
 ---
 
@@ -150,15 +150,16 @@
 - Create: `docs/SECURITY.md`
 - Create: `docs/RELEASING.md`
 - Create: `docs/MIGRATING.md`
-- Create: `.github/workflows/ci.yml`
-- Create: `.github/workflows/release-build.yml`
+- Create: `Jenkinsfile`
+- Create: `tools/build_release_integrity.py`
 - Create: `tests/test_release_artifacts.py`
 
 - [ ] Write tests for artifact integrity, version agreement, package execution,
   secret canaries, and adversarial inputs.
-- [ ] Add Windows/Linux/macOS Python 3.11-3.13 CI.
-- [ ] Add build-only release workflow with no publish credentials or upload
-  action.
+- [ ] Add Windows/Linux/macOS Python 3.11-3.13 Jenkins CI on labeled native
+  agents.
+- [ ] Add an opt-in build-only integrity stage with no publish credentials or
+  outbound upload action.
 - [ ] Document threat model, release checks, support policy, and migrations.
 - [ ] Build wheel/sdist only when approved build dependencies are available;
   otherwise record the exact verified blocker.

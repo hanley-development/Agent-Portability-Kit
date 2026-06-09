@@ -147,9 +147,23 @@ apk --help
 ## Run tests
 
 ```bash
-python -m compileall -q src tests
+python -m compileall -q src tests tools
 python -m unittest discover -s tests -v
 ```
+
+## Jenkins CI
+
+The root `Jenkinsfile` runs the test suite on native Jenkins agents for Windows,
+Linux, and macOS with Python 3.11, 3.12, and 3.13. Agents must have both an
+operating-system label (`windows`, `linux`, or `macos`) and a Python label
+(`python-3.11`, `python-3.12`, or `python-3.13`); `python` must resolve to that
+version on the selected agent.
+
+Normal builds run only the cross-platform verification matrix. Set the
+`BUILD_RELEASE_INTEGRITY` parameter to generate and archive
+`release-integrity.json` on a `linux && python-3.13` agent. Jenkins controller
+configuration is responsible for multibranch discovery and SCM webhook
+triggers.
 
 ## Basic usage
 

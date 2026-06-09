@@ -15,5 +15,16 @@ publication.
 7. Confirm secret canaries are absent from generated and audit files.
 8. Confirm the worktree is clean after verification.
 
-The release workflow must not contain package-index credentials or a publish
-step. Tagging, uploading, and publishing are separate approved operations.
+## Jenkins release verification
+
+The root `Jenkinsfile` exposes a default-disabled `BUILD_RELEASE_INTEGRITY`
+parameter. When enabled, Jenkins repeats source verification on an agent labeled
+`linux && python-3.13`, runs `tools/build_release_integrity.py`, and archives
+`release-integrity.json`. The manifest contains sorted repository-relative
+paths, file sizes, and SHA-256 hashes; it excludes generated output, caches,
+virtual environments, archives, and itself.
+
+The Jenkins pipeline must not contain package-index credentials, dependency
+installation, or a publish step. Tagging, uploading, and publishing are
+separate approved operations. SCM webhook and multibranch triggers are
+configured on the Jenkins controller, not in the repository.
